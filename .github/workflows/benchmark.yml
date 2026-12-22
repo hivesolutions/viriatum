@@ -30,11 +30,16 @@ jobs:
     # of it, changing it invalidates every stored comparison, so it is
     # pinned here rather than left to the default of the moment
     runs-on: ubuntu-24.04
+
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -42,17 +47,20 @@ jobs:
             wrk nginx haproxy strace
           python -m pip install --upgrade pip
           python -m pip install gunicorn uvicorn
+
       - name: Install caddy
         run: |
           curl -fsSL https://github.com/caddyserver/caddy/releases/download/v2.8.4/caddy_2.8.4_linux_amd64.tar.gz \
             | sudo tar -xz -C /usr/local/bin caddy
           caddy version
+
       - name: Pull the reference images
         run: |
           docker pull nginx:1.27-alpine
           docker pull caddy:2.8-alpine
           docker pull haproxy:3.0-alpine
         continue-on-error: true
+
       # the workloads that close every connection walk through the
       # ephemeral ports of the machine, a measurement started on an
       # exhausted table measures the table and never the server
@@ -62,12 +70,14 @@ jobs:
           sudo sysctl -w net.ipv4.tcp_tw_reuse=1
           sudo sysctl -w net.core.somaxconn=8192
           ulimit -n 65535 || true
+
       - name: Run benchmark
         env:
           DURATION: ${{ inputs.duration || '10' }}
           REPEATS: ${{ inputs.repeats || '3' }}
         run: |
           ./scripts/benchmark.sh
+
       # a run that failed before the summary was written already failed
       # on its own step, which is where the reason of it has to show
       - name: Report benchmark
@@ -76,6 +86,7 @@ jobs:
           if [ -f benchmark/summary.md ]; then
             cat benchmark/summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
+
       # the baseline is only ever refreshed when it is asked for, a
       # run that recorded itself would let the numbers ratchet down
       # one quiet run at a time and nobody would ever see it happen
@@ -90,8 +101,10 @@ jobs:
             -m "- taken from the run $GITHUB_RUN_ID of the workflow
           - recorded on the $RUNNER_OS runner the schedule is pinned to" || exit 0
           git push
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload benchmark report
         if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: benchmark
           path: |

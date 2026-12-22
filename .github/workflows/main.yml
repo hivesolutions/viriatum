@@ -7,30 +7,40 @@ jobs:
     name: Build Format
     timeout-minutes: 30
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install clang-format==20.1.7
+
       - name: Run format
         run: |
           ./scripts/format.sh
+
       - name: Report format
         if: always()
         run: |
           cat format/summary.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload format report
         if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: format
           path: |
             format/summary.md
             format/format.diff
           if-no-files-found: ignore
+
   build-gcc:
     name: Build GCC
     timeout-minutes: 30
@@ -39,18 +49,23 @@ jobs:
         gcc-version: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     runs-on: ubuntu-latest
     container: gcc:${{ matrix.gcc-version }}
+
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout code
+        uses: actions/checkout@v7
+
       - name: Build Viriatum
         run: |
           ./autogen.sh
           ./configure
           make
+
       - name: Test Viriatum
         env:
           MALLOC_PERTURB_: 164
         run: |
           ./src/viriatum/viriatum --test
+
   build-clang:
     name: Build Clang
     timeout-minutes: 30
@@ -59,19 +74,24 @@ jobs:
         clang-version: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
     runs-on: ubuntu-latest
     container: silkeh/clang:${{ matrix.clang-version }}
+
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout code
+        uses: actions/checkout@v7
+
       - name: Build Viriatum
         run: |
           apt-get update && apt-get install -y -q libtool automake autoconf
           ./autogen.sh
           CC=clang ./configure
           make
+
       - name: Test Viriatum
         env:
           MALLOC_PERTURB_: 164
         run: |
           ./src/viriatum/viriatum --test
+
   build-gcc-cmake:
     name: Build GCC CMake
     timeout-minutes: 30
@@ -82,18 +102,23 @@ jobs:
         cmake-type: ["binary"]
     runs-on: ubuntu-latest
     container: gcc:${{ matrix.gcc-version }}
+
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout code
+        uses: actions/checkout@v7
+
       - name: Install CMake
+        if: matrix.cmake-type == 'binary'
         run: |
           apt-get update && apt-get install -y -q wget libssl-dev
           wget https://github.com/Kitware/CMake/releases/download/v${{ matrix.cmake-version }}/cmake-${{ matrix.cmake-version }}-linux-x86_64.tar.gz && tar -zxvf cmake-${{ matrix.cmake-version }}-linux-x86_64.tar.gz && cd cmake-${{ matrix.cmake-version }}-linux-x86_64 && ln -s $(pwd)/bin/cmake /usr/local/bin/cmake
-        if: matrix.cmake-type == 'binary'
+
       - name: Build & Install CMake
+        if: matrix.cmake-type == 'source'
         run: |
           apt-get update && apt-get install -y -q wget libssl-dev
           wget https://ftp.osuosl.org/pub/blfs/conglomeration/cmake/cmake-${{ matrix.cmake-version }}.tar.gz && tar -zxvf cmake-${{ matrix.cmake-version }}.tar.gz && cd cmake-${{ matrix.cmake-version }} && ./bootstrap && make && make install
-        if: matrix.cmake-type == 'source'
+
       - name: Build & Install Dependencies
         run: |
           apt-get update && apt-get install -y -q wget python3 python3-dev libpng-dev libluajit-5.1-dev
@@ -103,57 +128,76 @@ jobs:
           pip3 install --break-system-packages --upgrade "conan>=2,<3" urllib3
           conan profile detect --force
           conan install . --build=missing
+
       - name: Build Viriatum
         run: |
           cmake . -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
           make
+
       - name: Test Viriatum
         env:
           MALLOC_PERTURB_: 164
         run: |
           ./bin/viriatum --test --test-format=junit --test-output=test-results.xml
+
       - name: Test Viriatum Mod Python
         run: |
           ./bin/viriatum_mod_python_test
+
       - name: Test Viriatum Mod Lua
         run: |
           ./bin/viriatum_mod_lua_test
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload test results
         if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-gcc-${{ matrix.gcc-version }}
           path: test-results.xml
+
   build-windows-cmake:
     name: Build Windows CMake
     timeout-minutes: 30
     runs-on: windows-latest
+
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout code
+        uses: actions/checkout@v7
+
       - name: Build & Install Dependencies
         run: |
           pip3 install --upgrade "conan>=2,<3" urllib3
           conan profile detect --force
           conan install . --build=missing
+
       - name: Setup msbuild
         uses: microsoft/setup-msbuild@v3
+
       - name: Build Viriatum
         run: |
           cmake . "-DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake" -DCMAKE_CL_64=1 -DCMAKE_GENERATOR_PLATFORM=x64 -Ax64
           msbuild ALL_BUILD.vcxproj /P:Configuration=Release
+
       - name: Test Viriatum
         run: |
           bin/viriatum --test --test-format=junit --test-output=test-results.xml
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload test results
         if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-windows
           path: test-results.xml
+
   build-macos-cmake:
     name: Build macOS CMake
     timeout-minutes: 30
     runs-on: macos-latest
+
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout code
+        uses: actions/checkout@v7
+
       - name: Build & Install Dependencies
         run: |
           brew untap aws/tap || true
@@ -161,24 +205,31 @@ jobs:
           pip3 install --break-system-packages --upgrade "conan>=2,<3" "urllib3<1.27"
           conan profile detect --force
           conan install . --build=missing
+
       - name: Build Viriatum
         run: |
           cmake . -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
           make
+
       - name: Test Viriatum
         run: |
           ./bin/viriatum --test --test-format=junit --test-output=test-results.xml
+
       - name: Test Viriatum Mod Python
         run: |
           ./bin/viriatum_mod_python_test
+
       - name: Test Viriatum Mod Lua
         run: |
           ./bin/viriatum_mod_lua_test
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload test results
         if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-macos
           path: test-results.xml
+
   build-zig:
     name: Build Zig
     timeout-minutes: 30
@@ -187,19 +238,26 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+
     steps:
-      - uses: actions/checkout@v7
-      - uses: mlugg/setup-zig@v2
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v2
         with:
           version: 0.16.0
+
       - name: Build Zig Example
         run: |
           cd examples/zig
           zig build -Doptimize=ReleaseFast
+
       - name: Test Viriatum (Zig)
         run: |
           cd examples/zig
           zig build test
+
   build-python:
     name: Build Python
     timeout-minutes: 30
@@ -209,64 +267,86 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     runs-on: ${{ matrix.os }}
+
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
+
       - name: Build Viriatum (Python)
         run: |
           python -m pip install --upgrade pip
           python -m pip install .
+
       - name: Test Viriatum (Python)
         run: |
           python -m unittest discover -s src/viriatum_python/test -v
+
   build-sanitize:
     name: Build Sanitize
     timeout-minutes: 30
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout code
+        uses: actions/checkout@v7
+
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y clang llvm libssl-dev
+
       - name: Run sanitize
         env:
           CC: clang
         run: |
           ./scripts/sanitize.sh
+
       - name: Report sanitize
         if: always()
         run: |
           cat sanitize/summary.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload sanitizer report
         if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: sanitize
           path: |
             sanitize/summary.md
             sanitize/tests.txt
+
   build-conformance:
     name: Build Conformance
     timeout-minutes: 30
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout code
+        uses: actions/checkout@v7
+
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y libssl-dev
           curl -sL https://github.com/summerwind/h2spec/releases/download/v2.6.0/h2spec_linux_amd64.tar.gz | sudo tar -xz -C /usr/local/bin
+
       - name: Run conformance
         run: |
           ./scripts/conformance.sh
+
       - name: Report conformance
         if: always()
         run: |
           cat conformance/summary.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload conformance report
         if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: conformance
           path: |
@@ -275,40 +355,54 @@ jobs:
             conformance/h2.txt
             conformance/server.log
             conformance/server-ssl.log
+
   build-interop:
     name: Build Interop
     timeout-minutes: 30
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout code
+        uses: actions/checkout@v7
+
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y libssl-dev nghttp2-client
+
       - name: Run interop
         run: |
           ./scripts/interop.sh
+
       - name: Report interop
         if: always()
         run: |
           cat interop/summary.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload interoperability report
         if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: interop
           path: |
             interop/summary.md
             interop/server.log
             interop/server-ssl.log
+
   build-coverage:
     name: Build Coverage
     timeout-minutes: 30
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -316,18 +410,22 @@ jobs:
           echo "$(dirname $(readlink -f $(which clang)))" >> $GITHUB_PATH
           python -m pip install --upgrade pip
           python -m pip install coverage
+
       - name: Run coverage
         env:
           CC: clang
         run: |
           ./scripts/coverage.sh
+
       - name: Report coverage
         if: always()
         run: |
           cat coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
           cat coverage/tests.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload coverage report
         if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: |

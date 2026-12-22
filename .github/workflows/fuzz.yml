@@ -8,20 +8,26 @@ jobs:
     name: Fuzz HTTP/2
     timeout-minutes: 30
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout code
+        uses: actions/checkout@v7
+
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y clang llvm libssl-dev
+
       - name: Run fuzzing
         env:
           CC: clang
           SECONDS_RUN: 900
         run: |
           ./scripts/fuzz.sh
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload fuzzing results
         if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: fuzz
           path: |
