@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * The rendering of a template now reports what went wrong rather than leaving an empty page behind in silence - [#77](https://github.com/hivesolutions/viriatum/issues/77)
 * Python 3.13 and 3.15 in the continuous integration pipeline
 * Titles in the steps of the CI workflows
+* Line endings of the files normalized to LF
 
 ### Fixed
 

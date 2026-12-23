@@ -174,7 +174,7 @@ The first compares the cases that pass against `scripts/conformance.baseline` an
 - Naming uses `snake_case` for functions and variables, `UPPER_CASE` for macros and constants, and structs use the `_t` suffix (e.g., `struct service_t`).
 - Line length should not exceed 80 characters.
 - Single-line if blocks are allowed: `if(condition) { statement; }`.
-- C source files use CRLF as the line ending.
+- C source files use LF as the line ending.
 - All source files begin with the Hive Solutions license header block.
 - The implementation should be done in a way that is compatible with the existing codebase.
 - Always update `CHANGELOG.md` according to semantic versioning, mentioning your changes in the unreleased section.
@@ -234,7 +234,7 @@ Before committing, ensure that the following items check:
 - [ ] Module tests pass (if applicable): `./bin/viriatum_mod_lua_test` and `./bin/viriatum_mod_php_test`
 - [ ] CHANGELOG.md is updated in [Unreleased] section
 - [ ] No debugging print statements or commented-out code
-- [ ] CRLF line endings are preserved
+- [ ] LF line endings are preserved
 - [ ] License header is present in all new source files
 
 ## New Release
