@@ -1,5 +1,11 @@
-# the python of the tree is held to a single ending, the newer
-# sources were written with it and the older ones carried the one
-# of the sources written in C, which left the set split between
-# the two of them
-*.py text eol=lf
+# every text file is stored and checked out with LF line endings
+* text=auto eol=lf
+
+# the native files of Windows keep their CRLF line endings untouched
+*.bat -text
+*.rc -text
+*.sln -text
+*.vcproj -text
+*.vcxproj -text
+*.filters -text
+*.manifest -text
